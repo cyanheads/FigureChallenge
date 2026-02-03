@@ -1,51 +1,49 @@
-Based on my analysis of the minified JavaScript snippets, I can extract the exact algorithms:
+Based on my analysis of the minified JavaScript snippets, I can extract the key algorithms. Let me trace through the code carefully.
 
 ```json
 {
-  "codeGenFunction": "var code = ''; var bytes = new Uint8Array(6); crypto.getRandomValues(bytes); for (var i = 0; i < 6; i++) { code += CHARSET[bytes[i] % CHARSET.length]; } return code;",
+  "codeGenFunction": "var charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; var bytes = new Uint8Array(6); crypto.getRandomValues(bytes); var code = ''; for (var i = 0; i < 6; i++) { code += charset[bytes[i] % charset.length]; } return code;",
   "challengeTypeFunction": "var c; if (step <= 5) { var f = ['visible', 'hidden_dom', 'click_reveal', 'scroll_reveal', 'delayed_reveal']; c = f[(step + version - 1) % f.length]; } else if (step <= 10) { var f = ['drag_drop', 'keyboard_sequence', 'memory', 'hover_reveal', 'click_reveal']; c = f[(step - 6 + version - 1) % f.length]; } else if (step <= 15) { var f = ['timing', 'canvas', 'audio', 'video', 'split_parts', 'encoded_base64', 'rotating', 'obfuscated']; c = f[(step - 11 + version - 1) % f.length]; } else if (step <= 20) { var f = ['multi_tab', 'gesture', 'sequence', 'puzzle_solve', 'calculated']; c = f[(step - 16 + version - 1) % f.length]; } else { var f = ['shadow_dom', 'websocket', 'service_worker', 'mutation', 'recursive_iframe', 'conditional_reveal', 'multi_tab', 'sequence', 'calculated']; c = f[(step - 21 + version - 1) % f.length]; } return c;",
-  "validationNotes": "The app uses a singleton class (Ui/kn) that stores codes in a Map and completed challenges in a Set. Session data is stored in sessionStorage under key 'wo_session' as XOR-encrypted then base64-encoded JSON. The XOR key is 'WO_2024_CHALLENGE'. The session structure is: {sessionId: string, codes: string[30], completed: number[]}. Codes are randomly generated on first init using crypto.getRandomValues(), not deterministically from seed/version. Validation: validateCode(stepNum, userInput) compares trimmed uppercase input against codes.get(stepNum+1). Code for step N is only accessible if challenge N-1 is marked complete (except step 1 which is always available). The markChallengeComplete function validates a proof object requiring {type, timestamp, data} and checks minimum completion times per challenge type (e.g., visible:500ms, memory:3000ms, drag_drop:2000ms).",
+  "validationNotes": "The app uses a singleton class (Ui/kn) that stores codes in a Map and completed challenges in a Set. Session data is stored in sessionStorage under key 'wo_session' as XOR-encrypted then base64-encoded JSON. The XOR key is 'WO_2024_CHALLENGE'. The session structure is: {sessionId: string, codes: array[30], completed: array}. Codes are generated randomly using crypto.getRandomValues() at session init (30 codes for 30 steps). Validation via validateCode() compares user input (trimmed, uppercased, spaces removed) against codes.get(stepNum+1). To proceed from step N to N+1, challenge N-1 must be in completedChallenges Set. The markChallengeComplete() function validates proof object must have type, timestamp, and data fields, and checks minimum completion time per challenge type (e.g., visible:500ms, memory:3000ms, drag_drop:2000ms). Codes are NOT deterministically generated from seed/version - they are random per session.",
   "charset": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 }
 ```
 
 **Key Findings:**
 
-1. **Code Generation**: The codes are NOT deterministically generated from seed/version. They use `crypto.getRandomValues()` to generate truly random 6-character codes from the charset. Each session generates 30 random codes at initialization and persists them to sessionStorage.
+1. **Code Generation**: The codes are **NOT** deterministically generated from a seed. Instead, `generateRandomCode()` uses `crypto.getRandomValues()` to generate 6 random bytes, then maps each byte to the charset using modulo. Codes are generated once per session (30 codes for 30 steps) and persisted to sessionStorage.
 
-2. **Session Encryption**: The `yv()` function encrypts by XOR-ing each character with `"WO_2024_CHALLENGE"` (cycling through the key), then base64 encoding. The `xv()` function decrypts by reversing this process.
+2. **Encryption**: Session data is XOR'd with key `"WO_2024_CHALLENGE"` then base64 encoded (`yv` function encodes, `xv` decodes).
 
-3. **Challenge Types**: The `Sv()` function maps step numbers to challenge types using the exact arrays shown, with index calculation `(step - offset + version - 1) % array.length`.
+3. **Challenge Type Mapping**: The `Sv` function maps step numbers to challenge types based on ranges, using `(step + version - 1) % arrayLength` indexing within each range's type array.
 
 4. **Validation Flow**: 
-   - `startChallenge(step)` records start time
-   - User completes challenge, submits proof with `{type, timestamp, data}`
-   - `validateProof()` checks minimum time requirements
-   - `markChallengeComplete()` adds to completedChallenges Set
-   - `validateCode(step, input)` checks if `input.trim().toUpperCase() === codes.get(step+1)`
+   - `Cv(stepNum, userInput)` validates the code
+   - Compares against `codes.get(stepNum + 1)` 
+   - Both inputs are normalized (trimmed, uppercased, spaces removed)
+   - Minimum time checks exist but only log warnings, don't block completion
 
-Based on my analysis of the minified JavaScript snippets, I can extract the exact algorithms:
+Based on my analysis of the minified JavaScript snippets, I can extract the key algorithms. Let me trace through the code carefully.
 
 ```json
 {
-  "codeGenFunction": "var code = ''; var bytes = new Uint8Array(6); crypto.getRandomValues(bytes); for (var i = 0; i < 6; i++) { code += CHARSET[bytes[i] % CHARSET.length]; } return code;",
+  "codeGenFunction": "var charset = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; var bytes = new Uint8Array(6); crypto.getRandomValues(bytes); var code = ''; for (var i = 0; i < 6; i++) { code += charset[bytes[i] % charset.length]; } return code;",
   "challengeTypeFunction": "var c; if (step <= 5) { var f = ['visible', 'hidden_dom', 'click_reveal', 'scroll_reveal', 'delayed_reveal']; c = f[(step + version - 1) % f.length]; } else if (step <= 10) { var f = ['drag_drop', 'keyboard_sequence', 'memory', 'hover_reveal', 'click_reveal']; c = f[(step - 6 + version - 1) % f.length]; } else if (step <= 15) { var f = ['timing', 'canvas', 'audio', 'video', 'split_parts', 'encoded_base64', 'rotating', 'obfuscated']; c = f[(step - 11 + version - 1) % f.length]; } else if (step <= 20) { var f = ['multi_tab', 'gesture', 'sequence', 'puzzle_solve', 'calculated']; c = f[(step - 16 + version - 1) % f.length]; } else { var f = ['shadow_dom', 'websocket', 'service_worker', 'mutation', 'recursive_iframe', 'conditional_reveal', 'multi_tab', 'sequence', 'calculated']; c = f[(step - 21 + version - 1) % f.length]; } return c;",
-  "validationNotes": "The app uses a singleton class (Ui/kn) that stores codes in a Map and completed challenges in a Set. Session data is stored in sessionStorage under key 'wo_session' as XOR-encrypted then base64-encoded JSON. The XOR key is 'WO_2024_CHALLENGE'. The session structure is: {sessionId: string, codes: string[30], completed: number[]}. Codes are randomly generated on first init using crypto.getRandomValues(), not deterministically from seed/version. Validation: validateCode(stepNum, userInput) compares trimmed uppercase input against codes.get(stepNum+1). Code for step N is only accessible if challenge N-1 is marked complete (except step 1 which is always available). The markChallengeComplete function validates a proof object requiring {type, timestamp, data} and checks minimum completion times per challenge type (e.g., visible:500ms, memory:3000ms, drag_drop:2000ms).",
+  "validationNotes": "The app uses a singleton class (Ui/kn) that stores codes in a Map and completed challenges in a Set. Session data is stored in sessionStorage under key 'wo_session' as XOR-encrypted then base64-encoded JSON. The XOR key is 'WO_2024_CHALLENGE'. The session structure is: {sessionId: string, codes: array[30], completed: array}. Codes are generated randomly using crypto.getRandomValues() at session init (30 codes for 30 steps). Validation via validateCode() compares user input (trimmed, uppercased, spaces removed) against codes.get(stepNum+1). To proceed from step N to N+1, challenge N-1 must be in completedChallenges Set. The markChallengeComplete() function validates proof object must have type, timestamp, and data fields, and checks minimum completion time per challenge type (e.g., visible:500ms, memory:3000ms, drag_drop:2000ms). Codes are NOT deterministically generated from seed/version - they are random per session.",
   "charset": "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 }
 ```
 
 **Key Findings:**
 
-1. **Code Generation**: The codes are NOT deterministically generated from seed/version. They use `crypto.getRandomValues()` to generate truly random 6-character codes from the charset. Each session generates 30 random codes at initialization and persists them to sessionStorage.
+1. **Code Generation**: The codes are **NOT** deterministically generated from a seed. Instead, `generateRandomCode()` uses `crypto.getRandomValues()` to generate 6 random bytes, then maps each byte to the charset using modulo. Codes are generated once per session (30 codes for 30 steps) and persisted to sessionStorage.
 
-2. **Session Encryption**: The `yv()` function encrypts by XOR-ing each character with `"WO_2024_CHALLENGE"` (cycling through the key), then base64 encoding. The `xv()` function decrypts by reversing this process.
+2. **Encryption**: Session data is XOR'd with key `"WO_2024_CHALLENGE"` then base64 encoded (`yv` function encodes, `xv` decodes).
 
-3. **Challenge Types**: The `Sv()` function maps step numbers to challenge types using the exact arrays shown, with index calculation `(step - offset + version - 1) % array.length`.
+3. **Challenge Type Mapping**: The `Sv` function maps step numbers to challenge types based on ranges, using `(step + version - 1) % arrayLength` indexing within each range's type array.
 
 4. **Validation Flow**: 
-   - `startChallenge(step)` records start time
-   - User completes challenge, submits proof with `{type, timestamp, data}`
-   - `validateProof()` checks minimum time requirements
-   - `markChallengeComplete()` adds to completedChallenges Set
-   - `validateCode(step, input)` checks if `input.trim().toUpperCase() === codes.get(step+1)`
+   - `Cv(stepNum, userInput)` validates the code
+   - Compares against `codes.get(stepNum + 1)` 
+   - Both inputs are normalized (trimmed, uppercased, spaces removed)
+   - Minimum time checks exist but only log warnings, don't block completion
