@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.3 — 2026-02-03
+
+### Changed
+
+- Switched LLM model from Claude Opus 4.5 to Claude Sonnet 4.5 for recon stages (faster, lower cost)
+- Updated performance stats: ~56s total, ~38s recon, ~17s exploit, ~$0.49 cost
+
+### Added
+
+- `DISABLE_PROMPT_CACHING=1` environment variable for deterministic benchmarking
+- Lint/format instructions to CLAUDE.md
+
+### Fixed
+
+- Applied Biome formatting to package.json and tsconfig.json (spaces → tabs)
+
 ## 0.1.2 — 2026-02-02
 
 ### Fixed

@@ -1,6 +1,6 @@
 # Figure AI Browser Challenge — CTF Agent
 
-A browser automation agent that solves all 30 challenges in the [Figure AI Browser Navigation Challenge](https://serene-frangipane-7fd25b.netlify.app) in under 1 minute.
+A browser automation agent that solves all 30 challenges in the [Figure AI Browser Navigation Challenge](https://serene-frangipane-7fd25b.netlify.app) in ~56 seconds.
 
 ## Approach
 
@@ -85,18 +85,23 @@ npm run start:headed
 
 # Debug mode (verbose logging + headed)
 npm run start:debug
+
+# Disable prompt caching (for deterministic token counts)
+DISABLE_PROMPT_CACHING=1 npm start
 ```
 
 ## Run Statistics (typical)
 
 | Metric | Value |
 |--------|-------|
-| Total time | ~72s |
-| Recon time | ~50s |
-| Exploit time | ~19s |
-| Avg step time | ~16ms |
+| Total time | ~56s |
+| Recon time | ~38s |
+| Exploit time | ~17s |
+| Avg step time | ~12ms |
 | Steps passed | 30/30 |
-| Estimated cost | ~$0.33 |
+| Tokens (in) | ~156K |
+| Tokens (out) | ~1.5K |
+| Estimated cost | ~$0.49 |
 
 ## Project Structure
 
@@ -147,4 +152,4 @@ A 300KB minified bundle is too large for a single LLM call to process effectivel
 1. **Triage** sends the full bundle (chunked) and asks Claude to identify *where* the interesting code lives — returning search strings as markers
 2. **Extraction** sends only the ~12KB of focused code around those markers, asking Claude to produce executable function bodies
 
-This keeps each call focused and token-efficient (~$0.33 total).
+This keeps each call focused and token-efficient (~$0.49 total).

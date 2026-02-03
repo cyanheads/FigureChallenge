@@ -2,7 +2,7 @@
 
 ## Overview
 
-CTF-style browser agent that reverse-engineers the Figure AI challenge app's JS bundle via a two-stage LLM pipeline, then exploits all 30 steps through token forging and direct code injection. Completes in ~45s.
+CTF-style browser agent that reverse-engineers the Figure AI challenge app's JS bundle via a two-stage LLM pipeline, then exploits all 30 steps through token forging and direct code injection. Completes in ~56s.
 
 **Challenge URL:** https://serene-frangipane-7fd25b.netlify.app
 **Submission:** agents@brettadcock.com
@@ -35,6 +35,12 @@ npm install && npx playwright install chromium
 npm start                # headless
 npm run start:headed     # watch the browser
 npm run start:debug      # verbose + headed
+
+# Disable prompt caching (for deterministic benchmarking)
+DISABLE_PROMPT_CACHING=1 npm start
+
+# Lint and format
+npx biome format --write . && npx biome lint --write .
 ```
 
 ## Project Structure
