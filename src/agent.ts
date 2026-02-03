@@ -1,7 +1,7 @@
+import { query, type SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { query, type SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { type Browser, chromium, type Page } from "playwright";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@ Here are the chunks:
 ${chunkSummaries.join("\n\n")}`;
 
 	const { analysisText, tokens, costUsd } = await queryClaudeSDK(triagePrompt, {
-		maxTurns: 1,
+		maxTurns: 3,
 	});
 
 	log.info(
