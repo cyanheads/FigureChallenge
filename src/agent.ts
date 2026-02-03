@@ -433,7 +433,9 @@ async function queryClaudeSDK(
 		prompt,
 		options: {
 			maxTurns: opts?.maxTurns ?? 5,
-			model: "claude-opus-4-5-20251101",
+			model: "claude-sonnet-4-5-20250929",
+			// claude-opus-4-5-20251101
+			// claude-sonnet-4-5-20250929
 			tools: ["Read", "Grep", "Glob"],
 			allowedTools: ["Read", "Grep", "Glob"],
 			permissionMode: "bypassPermissions",
