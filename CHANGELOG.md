@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 — 2026-02-02
+
+### Changed
+
+- Removed hardcoded `extractAppCode` markers — the full JS bundle is now passed to Claude's triage stage, making recon fully dynamic
+- Fixed cost reporting to use the SDK's `total_cost_usd` accumulated across both recon stages instead of broken manual token-based math
+- Removed stale `PRICE_PER_M_INPUT` / `PRICE_PER_M_OUTPUT` constants
+
+### Added
+
+- Biome for formatting and linting (recommended rules, tab indentation, double quotes)
+- `npm run check` and `npm run check:fix` scripts
+
 ## 1.0.0 — 2026-02-02
 
 ### Added

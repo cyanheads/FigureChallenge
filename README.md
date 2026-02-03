@@ -104,13 +104,14 @@ npm run start:debug
 
 ```
 ├── src/
-│   └── agent.ts          # Main agent (~650 lines)
+│   └── agent.ts          # Main agent (~800 lines)
 ├── results/
 │   ├── run.json           # Run statistics
-│   ├── extracted-bundle.js # Extracted app code
+│   ├── extracted-bundle.js # Full JS bundle
 │   ├── focused-snippets.txt # Code regions sent to Claude
 │   ├── recon-stage1.txt   # Claude's triage response
 │   └── recon-stage2.txt   # Claude's extraction response
+├── biome.json             # Biome formatter/linter config
 ├── package.json
 ├── tsconfig.json
 └── README.md

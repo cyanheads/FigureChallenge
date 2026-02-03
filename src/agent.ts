@@ -1,8 +1,8 @@
-import { query, type SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
+import { query, type SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
+import { type Browser, chromium, type Page } from "playwright";
 
 // ─── Config ──────────────────────────────────────────────────────────
 const TARGET = "https://serene-frangipane-7fd25b.netlify.app";
@@ -12,85 +12,102 @@ const DEBUG = !!process.env.DEBUG;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const RESULTS_DIR = resolve(__dirname, "../results");
 
-// Opus 4.5 pricing
-const PRICE_PER_M_INPUT = 15;
-const PRICE_PER_M_OUTPUT = 75;
-
 // ─── Logging ─────────────────────────────────────────────────────────
 const log = {
-  info: (msg: string) => console.log(msg),
-  debug: (msg: string) => { if (DEBUG) console.log(msg); },
-  warn: (msg: string) => console.warn(msg),
-  error: (msg: string) => console.error(msg),
+	info: (msg: string) => console.log(msg),
+	debug: (msg: string) => {
+		if (DEBUG) console.log(msg);
+	},
+	warn: (msg: string) => console.warn(msg),
+	error: (msg: string) => console.error(msg),
 };
 
 // ─── Types ───────────────────────────────────────────────────────────
 interface StepResult {
-  step: number;
-  code: string;
-  challengeType: string;
-  timeMs: number;
-  success: boolean;
-  error?: string;
+	step: number;
+	code: string;
+	challengeType: string;
+	timeMs: number;
+	success: boolean;
+	error?: string;
 }
 
 interface ReconResult {
-  codeGenFunction: string;
-  challengeTypeFunction: string;
-  validationNotes: string;
-  charset: string;
+	codeGenFunction: string;
+	challengeTypeFunction: string;
+	validationNotes: string;
+	charset: string;
 }
 
 interface RunStats {
-  totalTimeMs: number;
-  steps: StepResult[];
-  version: number;
-  reconTimeMs: number;
-  exploitTimeMs: number;
-  tokensUsed: { input: number; output: number };
-  estimatedCost: number;
+	totalTimeMs: number;
+	steps: StepResult[];
+	version: number;
+	reconTimeMs: number;
+	exploitTimeMs: number;
+	tokensUsed: { input: number; output: number };
+	estimatedCost: number;
 }
 
 // ─── Dynamic Code Generation (compiled from Claude's analysis) ───────
 
-function compileCodeGenerator(reconResult: ReconResult): (seed: number, version: number) => string {
-  const charset = reconResult.charset;
-  if (!charset || charset.length === 0) {
-    throw new Error("Claude did not extract a charset");
-  }
+function compileCodeGenerator(
+	reconResult: ReconResult,
+): (seed: number, version: number) => string {
+	const charset = reconResult.charset;
+	if (!charset || charset.length === 0) {
+		throw new Error("Claude did not extract a charset");
+	}
 
-  const fn = new Function("seed", "version", "CHARSET", reconResult.codeGenFunction) as
-    (seed: number, version: number, charset: string) => string;
+	const fn = new Function(
+		"seed",
+		"version",
+		"CHARSET",
+		reconResult.codeGenFunction,
+	) as (seed: number, version: number, charset: string) => string;
 
-  // Smoke test: must return a 6-char string from the charset
-  const test = fn(2, 1, charset);
-  if (typeof test !== "string" || test.length !== 6) {
-    throw new Error(`Code generator smoke test failed: got "${test}" (expected 6-char string)`);
-  }
-  for (const ch of test) {
-    if (!charset.includes(ch)) {
-      throw new Error(`Code generator produced char "${ch}" not in charset "${charset}"`);
-    }
-  }
-  log.info(`[recon] Code generator compiled and validated (smoke test: ${test})`);
+	// Smoke test: must return a 6-char string from the charset
+	const test = fn(2, 1, charset);
+	if (typeof test !== "string" || test.length !== 6) {
+		throw new Error(
+			`Code generator smoke test failed: got "${test}" (expected 6-char string)`,
+		);
+	}
+	for (const ch of test) {
+		if (!charset.includes(ch)) {
+			throw new Error(
+				`Code generator produced char "${ch}" not in charset "${charset}"`,
+			);
+		}
+	}
+	log.info(
+		`[recon] Code generator compiled and validated (smoke test: ${test})`,
+	);
 
-  return (seed: number, version: number) => fn(seed, version, charset);
+	return (seed: number, version: number) => fn(seed, version, charset);
 }
 
-function compileChallengeTypeMapper(reconResult: ReconResult): (step: number, version: number) => string {
-  const fn = new Function("step", "version", reconResult.challengeTypeFunction) as
-    (step: number, version: number) => string;
+function compileChallengeTypeMapper(
+	reconResult: ReconResult,
+): (step: number, version: number) => string {
+	const fn = new Function(
+		"step",
+		"version",
+		reconResult.challengeTypeFunction,
+	) as (step: number, version: number) => string;
 
-  // Smoke test across a few steps
-  for (const step of [1, 10, 20, 30]) {
-    const result = fn(step, 1);
-    if (typeof result !== "string" || result.length === 0) {
-      throw new Error(`Challenge type mapper failed for step ${step}: got "${result}"`);
-    }
-  }
-  log.info(`[recon] Challenge type mapper compiled and validated`);
+	// Smoke test across a few steps
+	for (const step of [1, 10, 20, 30]) {
+		const result = fn(step, 1);
+		if (typeof result !== "string" || result.length === 0) {
+			throw new Error(
+				`Challenge type mapper failed for step ${step}: got "${result}"`,
+			);
+		}
+	}
+	log.info(`[recon] Challenge type mapper compiled and validated`);
 
-  return fn;
+	return fn;
 }
 
 // ─── Phase 1: RECON ──────────────────────────────────────────────────
@@ -107,31 +124,35 @@ function compileChallengeTypeMapper(reconResult: ReconResult): (step: number, ve
 // No hardcoded algorithms — if Claude can't solve it, the agent fails.
 
 interface TriageResult {
-  markers: string[];
-  description: string;
+	markers: string[];
+	description: string;
 }
 
-async function reconStage1Triage(
-  bundleSource: string,
-): Promise<{ triage: TriageResult; tokens: { input: number; output: number } }> {
-  log.info("[recon] Stage 1: Triage — scanning bundle for key regions...");
+async function reconStage1Triage(bundleSource: string): Promise<{
+	triage: TriageResult;
+	tokens: { input: number; output: number };
+	costUsd: number;
+}> {
+	log.info("[recon] Stage 1: Triage — scanning bundle for key regions...");
 
-  // Split into manageable chunks with overlap for context
-  const CHUNK_SIZE = 12_000;
-  const OVERLAP = 500;
-  const chunks: string[] = [];
-  for (let i = 0; i < bundleSource.length; i += CHUNK_SIZE - OVERLAP) {
-    chunks.push(bundleSource.substring(i, i + CHUNK_SIZE));
-  }
-  log.info(`[recon] Split bundle into ${chunks.length} chunks (~${(CHUNK_SIZE / 1024).toFixed(0)}KB each)`);
+	// Split into manageable chunks with overlap for context
+	const CHUNK_SIZE = 12_000;
+	const OVERLAP = 500;
+	const chunks: string[] = [];
+	for (let i = 0; i < bundleSource.length; i += CHUNK_SIZE - OVERLAP) {
+		chunks.push(bundleSource.substring(i, i + CHUNK_SIZE));
+	}
+	log.info(
+		`[recon] Split bundle into ${chunks.length} chunks (~${(CHUNK_SIZE / 1024).toFixed(0)}KB each)`,
+	);
 
-  // Build a condensed view: first/last 200 chars of each chunk + any interesting strings
-  const chunkSummaries = chunks.map((chunk, i) => {
-    const start = i * (CHUNK_SIZE - OVERLAP);
-    return `--- CHUNK ${i} (offset ${start}) ---\n${chunk}`;
-  });
+	// Build a condensed view: first/last 200 chars of each chunk + any interesting strings
+	const chunkSummaries = chunks.map((chunk, i) => {
+		const start = i * (CHUNK_SIZE - OVERLAP);
+		return `--- CHUNK ${i} (offset ${start}) ---\n${chunk}`;
+	});
 
-  const triagePrompt = `You are reverse-engineering a minified JavaScript SPA bundle. I've split the app code into ${chunks.length} chunks below.
+	const triagePrompt = `You are reverse-engineering a minified JavaScript SPA bundle. I've split the app code into ${chunks.length} chunks below.
 
 Your job: identify which parts contain these key algorithms:
 1. **Code generation** — a function that generates 6-character codes from a charset, using seed/version inputs and math with prime multipliers
@@ -162,68 +183,81 @@ Here are the chunks:
 
 ${chunkSummaries.join("\n\n")}`;
 
-  const { analysisText, tokens } = await queryClaudeSDK(triagePrompt, { maxTurns: 1 });
+	const { analysisText, tokens, costUsd } = await queryClaudeSDK(triagePrompt, {
+		maxTurns: 1,
+	});
 
-  log.info(`[recon] Stage 1 complete (${tokens.input} in / ${tokens.output} out tokens)`);
-  log.debug(`[recon] Triage response:\n${analysisText}`);
+	log.info(
+		`[recon] Stage 1 complete (${tokens.input} in / ${tokens.output} out tokens)`,
+	);
+	log.debug(`[recon] Triage response:\n${analysisText}`);
 
-  writeFileSync(resolve(RESULTS_DIR, "recon-stage1.txt"), analysisText);
+	writeFileSync(resolve(RESULTS_DIR, "recon-stage1.txt"), analysisText);
 
-  // Parse triage response
-  const jsonMatch = analysisText.match(/```json\s*([\s\S]*?)\s*```/);
-  if (!jsonMatch) {
-    const bareMatch = analysisText.match(/\{[\s\S]*"markers"[\s\S]*\}/);
-    if (!bareMatch) {
-      log.error("[recon] Stage 1 response (no JSON):");
-      log.error(analysisText.substring(0, 2000));
-      throw new Error("Stage 1 triage failed — Claude did not return markers");
-    }
-    return { triage: JSON.parse(bareMatch[0]), tokens };
-  }
+	// Parse triage response
+	const jsonMatch = analysisText.match(/```json\s*([\s\S]*?)\s*```/);
+	if (!jsonMatch) {
+		const bareMatch = analysisText.match(/\{[\s\S]*"markers"[\s\S]*\}/);
+		if (!bareMatch) {
+			log.error("[recon] Stage 1 response (no JSON):");
+			log.error(analysisText.substring(0, 2000));
+			throw new Error("Stage 1 triage failed — Claude did not return markers");
+		}
+		return { triage: JSON.parse(bareMatch[0]), tokens, costUsd };
+	}
 
-  return { triage: JSON.parse(jsonMatch[1]), tokens };
+	return { triage: JSON.parse(jsonMatch[1]), tokens, costUsd };
 }
 
 function extractSnippets(bundleSource: string, markers: string[]): string {
-  const WINDOW = 3000; // chars of context around each marker
-  const snippets: string[] = [];
-  const seen = new Set<number>(); // avoid duplicate overlapping regions
+	const WINDOW = 3000; // chars of context around each marker
+	const snippets: string[] = [];
+	const seen = new Set<number>(); // avoid duplicate overlapping regions
 
-  for (const marker of markers) {
-    const idx = bundleSource.indexOf(marker);
-    if (idx === -1) {
-      log.warn(`[recon] Marker not found in bundle: "${marker.substring(0, 50)}..."`);
-      continue;
-    }
+	for (const marker of markers) {
+		const idx = bundleSource.indexOf(marker);
+		if (idx === -1) {
+			log.warn(
+				`[recon] Marker not found in bundle: "${marker.substring(0, 50)}..."`,
+			);
+			continue;
+		}
 
-    // Round to nearest WINDOW boundary to detect overlaps
-    const regionKey = Math.floor(idx / WINDOW);
-    if (seen.has(regionKey)) continue;
-    seen.add(regionKey);
+		// Round to nearest WINDOW boundary to detect overlaps
+		const regionKey = Math.floor(idx / WINDOW);
+		if (seen.has(regionKey)) continue;
+		seen.add(regionKey);
 
-    const start = Math.max(0, idx - WINDOW);
-    const end = Math.min(bundleSource.length, idx + marker.length + WINDOW);
-    snippets.push(
-      `--- SNIPPET (offset ${start}, marker: "${marker.substring(0, 40)}") ---\n` +
-      bundleSource.substring(start, end)
-    );
-  }
+		const start = Math.max(0, idx - WINDOW);
+		const end = Math.min(bundleSource.length, idx + marker.length + WINDOW);
+		snippets.push(
+			`--- SNIPPET (offset ${start}, marker: "${marker.substring(0, 40)}") ---\n` +
+				bundleSource.substring(start, end),
+		);
+	}
 
-  if (snippets.length === 0) {
-    throw new Error("No markers matched anything in the bundle");
-  }
+	if (snippets.length === 0) {
+		throw new Error("No markers matched anything in the bundle");
+	}
 
-  log.info(`[recon] Extracted ${snippets.length} focused snippets from ${markers.length} markers`);
-  return snippets.join("\n\n");
+	log.info(
+		`[recon] Extracted ${snippets.length} focused snippets from ${markers.length} markers`,
+	);
+	return snippets.join("\n\n");
 }
 
 async function reconStage2Extract(
-  snippets: string,
-  prevTokens: { input: number; output: number },
-): Promise<{ reconResult: ReconResult; tokens: { input: number; output: number } }> {
-  log.info("[recon] Stage 2: Extraction — analyzing focused code snippets...");
+	snippets: string,
+	prevTokens: { input: number; output: number },
+	prevCostUsd: number,
+): Promise<{
+	reconResult: ReconResult;
+	tokens: { input: number; output: number };
+	costUsd: number;
+}> {
+	log.info("[recon] Stage 2: Extraction — analyzing focused code snippets...");
 
-  const extractPrompt = `You are reverse-engineering a browser challenge app. Below are focused excerpts from the minified JavaScript bundle, centered on the regions you identified as containing the key algorithms.
+	const extractPrompt = `You are reverse-engineering a browser challenge app. Below are focused excerpts from the minified JavaScript bundle, centered on the regions you identified as containing the key algorithms.
 
 Analyze these code snippets and extract the EXACT algorithms:
 
@@ -268,222 +302,234 @@ RULES:
 - The JSON must parse with \`JSON.parse()\`. Escape internal quotes.
 - Do NOT include any text after the closing \`\`\` of the JSON block.`;
 
-  const { analysisText, tokens } = await queryClaudeSDK(extractPrompt, { maxTurns: 1 });
+	const { analysisText, tokens, costUsd } = await queryClaudeSDK(
+		extractPrompt,
+		{ maxTurns: 1 },
+	);
 
-  log.info(`[recon] Stage 2 complete (${tokens.input} in / ${tokens.output} out tokens)`);
-  log.debug(`[recon] Extraction response:\n${analysisText}`);
+	log.info(
+		`[recon] Stage 2 complete (${tokens.input} in / ${tokens.output} out tokens)`,
+	);
+	log.debug(`[recon] Extraction response:\n${analysisText}`);
 
-  writeFileSync(resolve(RESULTS_DIR, "recon-stage2.txt"), analysisText);
+	writeFileSync(resolve(RESULTS_DIR, "recon-stage2.txt"), analysisText);
 
-  const reconResult = parseReconResponse(analysisText);
-  const totalTokens = {
-    input: prevTokens.input + tokens.input,
-    output: prevTokens.output + tokens.output,
-  };
+	const reconResult = parseReconResponse(analysisText);
+	const totalTokens = {
+		input: prevTokens.input + tokens.input,
+		output: prevTokens.output + tokens.output,
+	};
 
-  return { reconResult, tokens: totalTokens };
+	return { reconResult, tokens: totalTokens, costUsd: prevCostUsd + costUsd };
 }
 
 async function recon(page: Page): Promise<{
-  codes: Map<number, string>;
-  challengeTypes: Map<number, string>;
-  version: number;
-  tokens: { input: number; output: number };
+	codes: Map<number, string>;
+	challengeTypes: Map<number, string>;
+	version: number;
+	tokens: { input: number; output: number };
+	costUsd: number;
 }> {
-  log.info("\n╔══════════════════════════════════════════════╗");
-  log.info("║  PHASE 1: RECON — Reverse-engineering app   ║");
-  log.info("╚══════════════════════════════════════════════╝\n");
+	log.info("\n╔══════════════════════════════════════════════╗");
+	log.info("║  PHASE 1: RECON — Reverse-engineering app   ║");
+	log.info("╚══════════════════════════════════════════════╝\n");
 
-  await page.goto(TARGET);
+	await page.goto(TARGET);
 
-  // Extract the JS bundle URL and fetch it
-  const bundleUrl: string | null = await page.evaluate(`(() => {
+	// Extract the JS bundle URL and fetch it
+	const bundleUrl: string | null = await page.evaluate(`(() => {
     var scripts = Array.from(document.querySelectorAll("script[src]"));
     var bundle = scripts.find(function(s) { return s.getAttribute("src") && s.getAttribute("src").indexOf("assets/index") !== -1; });
     return bundle ? bundle.getAttribute("src") : null;
   })()`);
 
-  if (!bundleUrl) throw new Error("Could not find app bundle");
-  log.info(`[recon] Found bundle: ${bundleUrl}`);
+	if (!bundleUrl) throw new Error("Could not find app bundle");
+	log.info(`[recon] Found bundle: ${bundleUrl}`);
 
-  const bundleSource: string = await page.evaluate(`fetch("${bundleUrl}").then(function(r) { return r.text(); })`);
-  log.info(`[recon] Bundle size: ${(bundleSource.length / 1024).toFixed(0)}KB`);
+	const bundleSource: string = await page.evaluate(
+		`fetch("${bundleUrl}").then(function(r) { return r.text(); })`,
+	);
+	log.info(`[recon] Bundle size: ${(bundleSource.length / 1024).toFixed(0)}KB`);
 
-  // Strip React/library runtime — only keep app-specific code
-  const appCode = extractAppCode(bundleSource);
-  log.info(`[recon] Extracted app code: ${(appCode.length / 1024).toFixed(0)}KB`);
-  writeFileSync(resolve(RESULTS_DIR, "extracted-bundle.js"), appCode);
+	writeFileSync(resolve(RESULTS_DIR, "extracted-bundle.js"), bundleSource);
 
-  // Stage 1: Claude scans the bundle and identifies key regions
-  const { triage, tokens: triageTokens } = await reconStage1Triage(appCode);
-  log.info(`[recon] Triage found ${triage.markers.length} markers: ${triage.description.substring(0, 150)}`);
+	// Stage 1: Claude scans the bundle and identifies key regions
+	const {
+		triage,
+		tokens: triageTokens,
+		costUsd: triageCost,
+	} = await reconStage1Triage(bundleSource);
+	log.info(
+		`[recon] Triage found ${triage.markers.length} markers: ${triage.description.substring(0, 150)}`,
+	);
 
-  // Extract focused snippets around each marker Claude identified
-  const snippets = extractSnippets(appCode, triage.markers);
-  writeFileSync(resolve(RESULTS_DIR, "focused-snippets.txt"), snippets);
-  log.info(`[recon] Focused snippets: ${(snippets.length / 1024).toFixed(0)}KB`);
+	// Extract focused snippets around each marker Claude identified
+	const snippets = extractSnippets(bundleSource, triage.markers);
+	writeFileSync(resolve(RESULTS_DIR, "focused-snippets.txt"), snippets);
+	log.info(
+		`[recon] Focused snippets: ${(snippets.length / 1024).toFixed(0)}KB`,
+	);
 
-  // Stage 2: Claude analyzes the focused snippets and extracts executable algorithms
-  const { reconResult, tokens } = await reconStage2Extract(snippets, triageTokens);
+	// Stage 2: Claude analyzes the focused snippets and extracts executable algorithms
+	const { reconResult, tokens, costUsd } = await reconStage2Extract(
+		snippets,
+		triageTokens,
+		triageCost,
+	);
 
-  // Dynamically compile the extracted functions
-  const generateCode = compileCodeGenerator(reconResult);
-  const getChallengeType = compileChallengeTypeMapper(reconResult);
+	// Dynamically compile the extracted functions
+	const generateCode = compileCodeGenerator(reconResult);
+	const getChallengeType = compileChallengeTypeMapper(reconResult);
 
-  // Start the challenge to get the version
-  await page.click("button:text('START')");
-  await page.waitForURL(/step1/);
+	// Start the challenge to get the version
+	await page.click("button:text('START')");
+	await page.waitForURL(/step1/);
 
-  const version = parseInt(
-    new URL(page.url()).searchParams.get("version") ?? "1",
-    10
-  );
-  log.info(`[recon] Challenge version: ${version}`);
+	const version = parseInt(
+		new URL(page.url()).searchParams.get("version") ?? "1",
+		10,
+	);
+	log.info(`[recon] Challenge version: ${version}`);
 
-  // Precompute all codes using Claude's extracted algorithms
-  const codes = new Map<number, string>();
-  const challengeTypes = new Map<number, string>();
-  for (let step = 1; step <= TOTAL_STEPS; step++) {
-    codes.set(step, generateCode(step + 1, version));
-    challengeTypes.set(step, getChallengeType(step, version));
-  }
+	// Precompute all codes using Claude's extracted algorithms
+	const codes = new Map<number, string>();
+	const challengeTypes = new Map<number, string>();
+	for (let step = 1; step <= TOTAL_STEPS; step++) {
+		codes.set(step, generateCode(step + 1, version));
+		challengeTypes.set(step, getChallengeType(step, version));
+	}
 
-  log.info("\n[recon] Precomputed codes (from Claude's extracted algorithms):");
-  for (const [step, code] of codes) {
-    log.info(
-      `  Step ${String(step).padStart(2)}: ${code}  (${challengeTypes.get(step)})`
-    );
-  }
+	log.info("\n[recon] Precomputed codes (from Claude's extracted algorithms):");
+	for (const [step, code] of codes) {
+		log.info(
+			`  Step ${String(step).padStart(2)}: ${code}  (${challengeTypes.get(step)})`,
+		);
+	}
 
-  return { codes, challengeTypes, version, tokens };
+	return { codes, challengeTypes, version, tokens, costUsd };
 }
 
-async function queryClaudeSDK(prompt: string, opts?: { maxTurns?: number }): Promise<{
-  analysisText: string;
-  tokens: { input: number; output: number };
+async function queryClaudeSDK(
+	prompt: string,
+	opts?: { maxTurns?: number },
+): Promise<{
+	analysisText: string;
+	tokens: { input: number; output: number };
+	costUsd: number;
 }> {
-  let analysisText = "";
-  let tokens = { input: 0, output: 0 };
+	let analysisText = "";
+	let tokens = { input: 0, output: 0 };
+	let costUsd = 0;
 
-  const q = query({
-    prompt,
-    options: {
-      maxTurns: opts?.maxTurns ?? 5,
-      model: "claude-opus-4-5-20251101",
-      tools: ["Read", "Grep", "Glob"],
-      allowedTools: ["Read", "Grep", "Glob"],
-      permissionMode: "bypassPermissions",
-      allowDangerouslySkipPermissions: true,
-      persistSession: false,
-    },
-  });
+	const q = query({
+		prompt,
+		options: {
+			maxTurns: opts?.maxTurns ?? 5,
+			model: "claude-opus-4-5-20251101",
+			tools: ["Read", "Grep", "Glob"],
+			allowedTools: ["Read", "Grep", "Glob"],
+			permissionMode: "bypassPermissions",
+			allowDangerouslySkipPermissions: true,
+			persistSession: false,
+		},
+	});
 
-  // Collect all assistant text blocks — the final analysis lives in these,
-  // not necessarily in the SDK "result" field.
-  const textBlocks: string[] = [];
+	// Collect all assistant text blocks — the final analysis lives in these,
+	// not necessarily in the SDK "result" field.
+	const textBlocks: string[] = [];
 
-  for await (const message of q) {
-    log.debug(`  [sdk] ${message.type}`);
+	for await (const message of q) {
+		log.debug(`  [sdk] ${message.type}`);
 
-    if (message.type === "assistant") {
-      for (const block of message.message.content) {
-        if (block.type === "text") {
-          textBlocks.push(block.text);
-          log.debug(`  [sdk] text block (${block.text.length} chars): ${block.text.substring(0, 120)}...`);
-        }
-      }
-    }
+		if (message.type === "assistant") {
+			for (const block of message.message.content) {
+				if (block.type === "text") {
+					textBlocks.push(block.text);
+					log.debug(
+						`  [sdk] text block (${block.text.length} chars): ${block.text.substring(0, 120)}...`,
+					);
+				}
+			}
+		}
 
-    if (message.type === "result") {
-      const result = message as SDKResultMessage;
-      // Try to get result text from the SDK result
-      if ("result" in result && typeof (result as Record<string, unknown>).result === "string") {
-        const resultText = (result as Record<string, unknown>).result as string;
-        if (resultText.length > 0) {
-          textBlocks.push(resultText);
-        }
-      }
-      if ("usage" in result) {
-        const usage = (result as Record<string, unknown>).usage as Record<string, number> | undefined;
-        tokens = {
-          input: usage?.input_tokens ?? 0,
-          output: usage?.output_tokens ?? 0,
-        };
-      }
-      if ("total_cost_usd" in result) {
-        const cost = (result as Record<string, unknown>).total_cost_usd as number;
-        log.info(`[recon] SDK reported cost: $${cost?.toFixed(4)}`);
-      }
-    }
-  }
+		if (message.type === "result") {
+			const result = message as SDKResultMessage;
+			// Try to get result text from the SDK result
+			if (
+				"result" in result &&
+				typeof (result as Record<string, unknown>).result === "string"
+			) {
+				const resultText = (result as Record<string, unknown>).result as string;
+				if (resultText.length > 0) {
+					textBlocks.push(resultText);
+				}
+			}
+			if ("usage" in result) {
+				const usage = (result as Record<string, unknown>).usage as
+					| Record<string, number>
+					| undefined;
+				tokens = {
+					input: usage?.input_tokens ?? 0,
+					output: usage?.output_tokens ?? 0,
+				};
+			}
+			if ("total_cost_usd" in result) {
+				costUsd =
+					((result as Record<string, unknown>).total_cost_usd as number) ?? 0;
+				log.info(`[recon] SDK reported cost: $${costUsd.toFixed(4)}`);
+			}
+		}
+	}
 
-  analysisText = textBlocks.join("\n\n");
-  return { analysisText, tokens };
+	analysisText = textBlocks.join("\n\n");
+	return { analysisText, tokens, costUsd };
 }
 
 function parseReconResponse(analysisText: string): ReconResult {
-  // Try to find a JSON code block
-  const jsonMatch = analysisText.match(/```json\s*([\s\S]*?)\s*```/);
-  if (!jsonMatch) {
-    // Try bare JSON object as a last resort
-    const bareMatch = analysisText.match(/\{[\s\S]*"codeGenFunction"[\s\S]*"charset"[\s\S]*\}/);
-    if (!bareMatch) {
-      log.error("[recon] Claude's response (no JSON found):");
-      log.error(analysisText.substring(0, 2000));
-      throw new Error(
-        "Claude did not return a JSON code block. The recon phase failed — " +
-        "the agent cannot proceed without dynamically extracted algorithms."
-      );
-    }
-    return JSON.parse(bareMatch[0]);
-  }
+	// Try to find a JSON code block
+	const jsonMatch = analysisText.match(/```json\s*([\s\S]*?)\s*```/);
+	if (!jsonMatch) {
+		// Try bare JSON object as a last resort
+		const bareMatch = analysisText.match(
+			/\{[\s\S]*"codeGenFunction"[\s\S]*"charset"[\s\S]*\}/,
+		);
+		if (!bareMatch) {
+			log.error("[recon] Claude's response (no JSON found):");
+			log.error(analysisText.substring(0, 2000));
+			throw new Error(
+				"Claude did not return a JSON code block. The recon phase failed — " +
+					"the agent cannot proceed without dynamically extracted algorithms.",
+			);
+		}
+		return JSON.parse(bareMatch[0]);
+	}
 
-  const result: ReconResult = JSON.parse(jsonMatch[1]);
+	const result: ReconResult = JSON.parse(jsonMatch[1]);
 
-  // Validate required fields
-  if (!result.codeGenFunction || typeof result.codeGenFunction !== "string") {
-    throw new Error("Missing or invalid codeGenFunction in Claude's response");
-  }
-  if (!result.challengeTypeFunction || typeof result.challengeTypeFunction !== "string") {
-    throw new Error("Missing or invalid challengeTypeFunction in Claude's response");
-  }
-  if (!result.charset || typeof result.charset !== "string") {
-    throw new Error("Missing or invalid charset in Claude's response");
-  }
+	// Validate required fields
+	if (!result.codeGenFunction || typeof result.codeGenFunction !== "string") {
+		throw new Error("Missing or invalid codeGenFunction in Claude's response");
+	}
+	if (
+		!result.challengeTypeFunction ||
+		typeof result.challengeTypeFunction !== "string"
+	) {
+		throw new Error(
+			"Missing or invalid challengeTypeFunction in Claude's response",
+		);
+	}
+	if (!result.charset || typeof result.charset !== "string") {
+		throw new Error("Missing or invalid charset in Claude's response");
+	}
 
-  log.info("[recon] Parsed Claude's analysis successfully");
-  if (result.validationNotes) {
-    log.info(`[recon] Validation: ${result.validationNotes.substring(0, 150)}...`);
-  }
+	log.info("[recon] Parsed Claude's analysis successfully");
+	if (result.validationNotes) {
+		log.info(
+			`[recon] Validation: ${result.validationNotes.substring(0, 150)}...`,
+		);
+	}
 
-  return result;
-}
-
-function extractAppCode(source: string): string {
-  const markers = [
-    "challenge_interaction_step_",
-    "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
-    "Browser Navigation Challenge",
-  ];
-
-  let earliestIdx = source.length;
-  let foundAny = false;
-  for (const marker of markers) {
-    const idx = source.indexOf(marker);
-    if (idx !== -1 && idx < earliestIdx) {
-      earliestIdx = idx;
-      foundAny = true;
-    }
-  }
-
-  if (!foundAny) {
-    throw new Error(
-      "Could not locate app-specific code in bundle — none of the expected markers were found"
-    );
-  }
-
-  const start = Math.max(0, earliestIdx - 2000);
-  return source.substring(start);
+	return result;
 }
 
 // ─── SPA Recovery Helper ─────────────────────────────────────────────
@@ -491,22 +537,30 @@ function extractAppCode(source: string): string {
 // This reloads the SPA from root and navigates to the target step
 // via React Router's popstate listener.
 
-async function reloadSPAToStep(page: Page, step: number, version: number): Promise<void> {
-  await page.goto(TARGET);
-  await page.waitForLoadState("domcontentloaded");
-  await page.waitForFunction(`document.querySelector("button")`, { timeout: 5000 });
-  try {
-    await page.click("button:text('START')", { timeout: 2000 });
-    await page.waitForURL(/step1/, { timeout: 2000 });
-  } catch { /* may already be past START */ }
-  await page.evaluate(`
+async function reloadSPAToStep(
+	page: Page,
+	step: number,
+	version: number,
+): Promise<void> {
+	await page.goto(TARGET);
+	await page.waitForLoadState("domcontentloaded");
+	await page.waitForFunction(`document.querySelector("button")`, {
+		timeout: 5000,
+	});
+	try {
+		await page.click("button:text('START')", { timeout: 2000 });
+		await page.waitForURL(/step1/, { timeout: 2000 });
+	} catch {
+		/* may already be past START */
+	}
+	await page.evaluate(`
     window.history.pushState({}, "", "/step${step}?version=${version}");
     window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
   `);
-  await page.waitForFunction(
-    `document.querySelector("h1") && document.querySelector("h1").textContent.includes("Challenge Step ${step}")`,
-    { timeout: 5000 }
-  );
+	await page.waitForFunction(
+		`document.querySelector("h1") && document.querySelector("h1").textContent.includes("Challenge Step ${step}")`,
+		{ timeout: 5000 },
+	);
 }
 
 // ─── Phase 2: EXPLOIT ────────────────────────────────────────────────
@@ -519,61 +573,69 @@ async function reloadSPAToStep(page: Page, step: number, version: number): Promi
 // token directly, bypassing all UI interaction entirely.
 
 async function exploitStep(
-  page: Page,
-  step: number,
-  code: string,
-  challengeType: string,
-  version: number
+	page: Page,
+	step: number,
+	code: string,
+	challengeType: string,
+	version: number,
 ): Promise<StepResult> {
-  const start = performance.now();
+	const start = performance.now();
 
-  try {
-    const currentUrl = page.url();
-    if (!currentUrl.includes(`step${step}`)) {
-      await page.waitForURL(new RegExp(`step${step}`), { timeout: 5000 });
-    }
+	try {
+		const currentUrl = page.url();
+		if (!currentUrl.includes(`step${step}`)) {
+			await page.waitForURL(new RegExp(`step${step}`), { timeout: 5000 });
+		}
 
-    // Clean up any popup windows from previous challenges
-    const allPages = page.context().pages();
-    if (allPages.length > 1) {
-      log.debug(`  [exploit] Step ${step}: closing ${allPages.length - 1} extra tabs`);
-      for (let i = 1; i < allPages.length; i++) {
-        await allPages[i].close().catch(() => {});
-      }
-    }
+		// Clean up any popup windows from previous challenges
+		const allPages = page.context().pages();
+		if (allPages.length > 1) {
+			log.debug(
+				`  [exploit] Step ${step}: closing ${allPages.length - 1} extra tabs`,
+			);
+			for (let i = 1; i < allPages.length; i++) {
+				await allPages[i].close().catch(() => {});
+			}
+		}
 
-    // Neutralize window.open — multi_tab challenges call k.close() on the return value
-    await page.evaluate(`window.open = function() { return { close: function() {}, closed: false, location: { href: "" } }; }`);
+		// Neutralize window.open — multi_tab challenges call k.close() on the return value
+		await page.evaluate(
+			`window.open = function() { return { close: function() {}, closed: false, location: { href: "" } }; }`,
+		);
 
-    // Wait for React to render the correct step
-    try {
-      await page.waitForFunction(
-        `document.querySelector("h1") && document.querySelector("h1").textContent.includes("Challenge Step ${step}")`,
-        { timeout: 1000 }
-      );
-    } catch {
-      log.info(`  [recovery] Step ${step}: React stale, forcing re-render...`);
-      await page.evaluate(`
+		// Wait for React to render the correct step
+		try {
+			await page.waitForFunction(
+				`document.querySelector("h1") && document.querySelector("h1").textContent.includes("Challenge Step ${step}")`,
+				{ timeout: 1000 },
+			);
+		} catch {
+			log.info(`  [recovery] Step ${step}: React stale, forcing re-render...`);
+			await page.evaluate(`
         window.history.pushState({}, "", "/step${step}?version=${version}");
         window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
       `);
-      await page.waitForTimeout(300);
+			await page.waitForTimeout(300);
 
-      const h1Check = await page.evaluate(`
+			const h1Check = await page.evaluate(`
         document.querySelector("h1") && document.querySelector("h1").textContent
       `);
-      if (!h1Check || !String(h1Check).includes(`Challenge Step ${step}`)) {
-        log.info(`  [recovery] Step ${step}: pushState ineffective, full SPA reload...`);
-        await reloadSPAToStep(page, step, version);
-      }
-    }
+			if (!h1Check || !String(h1Check).includes(`Challenge Step ${step}`)) {
+				log.info(
+					`  [recovery] Step ${step}: pushState ineffective, full SPA reload...`,
+				);
+				await reloadSPAToStep(page, step, version);
+			}
+		}
 
-    await page.waitForSelector('input[placeholder="Enter 6-character code"]', { timeout: 10000 });
+		await page.waitForSelector('input[placeholder="Enter 6-character code"]', {
+			timeout: 10000,
+		});
 
-    log.debug(`  [exploit] Step ${step}: type=${challengeType}, code=${code}`);
+		log.debug(`  [exploit] Step ${step}: type=${challengeType}, code=${code}`);
 
-    // Forge interaction token + inject code + submit — all in one evaluate
-    const submitted = await page.evaluate(`(() => {
+		// Forge interaction token + inject code + submit — all in one evaluate
+		const submitted = await page.evaluate(`(() => {
       // 1. Forge the sessionStorage interaction token
       var token = crypto.randomUUID();
       sessionStorage.setItem(
@@ -601,14 +663,14 @@ async function exploitStep(
       return false;
     })()`);
 
-    if (!submitted) throw new Error("Could not find input or submit button");
+		if (!submitted) throw new Error("Could not find input or submit button");
 
-    const elapsed = performance.now() - start;
-    return { step, code, challengeType, timeMs: elapsed, success: true };
-  } catch (err) {
-    const elapsed = performance.now() - start;
-    try {
-      const diag = await page.evaluate(`(() => {
+		const elapsed = performance.now() - start;
+		return { step, code, challengeType, timeMs: elapsed, success: true };
+	} catch (err) {
+		const elapsed = performance.now() - start;
+		try {
+			const diag = await page.evaluate(`(() => {
         var h1 = document.querySelector("h1");
         var input = document.querySelector('input[placeholder="Enter 6-character code"]');
         return {
@@ -618,180 +680,190 @@ async function exploitStep(
           bodySnippet: document.body ? document.body.innerText.substring(0, 200) : ""
         };
       })()`);
-      log.error(`  [diag] Step ${step}: ${JSON.stringify(diag)}`);
-    } catch {
-      log.error(`  [diag] Step ${step}: could not collect diagnostics`);
-    }
-    return {
-      step,
-      code,
-      challengeType,
-      timeMs: elapsed,
-      success: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
+			log.error(`  [diag] Step ${step}: ${JSON.stringify(diag)}`);
+		} catch {
+			log.error(`  [diag] Step ${step}: could not collect diagnostics`);
+		}
+		return {
+			step,
+			code,
+			challengeType,
+			timeMs: elapsed,
+			success: false,
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
 }
 
 async function exploit(
-  page: Page,
-  codes: Map<number, string>,
-  challengeTypes: Map<number, string>,
-  version: number
+	page: Page,
+	codes: Map<number, string>,
+	challengeTypes: Map<number, string>,
+	version: number,
 ): Promise<StepResult[]> {
-  log.info("\n╔══════════════════════════════════════════════╗");
-  log.info("║  PHASE 2: EXPLOIT — Blitzing 30 steps       ║");
-  log.info("╚══════════════════════════════════════════════╝\n");
+	log.info("\n╔══════════════════════════════════════════════╗");
+	log.info("║  PHASE 2: EXPLOIT — Blitzing 30 steps       ║");
+	log.info("╚══════════════════════════════════════════════╝\n");
 
-  const results: StepResult[] = [];
+	const results: StepResult[] = [];
 
-  for (let step = 1; step <= TOTAL_STEPS; step++) {
-    const code = codes.get(step)!;
-    const type = challengeTypes.get(step)!;
+	for (let step = 1; step <= TOTAL_STEPS; step++) {
+		// biome-ignore lint/style/noNonNullAssertion: Map is populated for all steps 1-30
+		const code = codes.get(step)!;
+		// biome-ignore lint/style/noNonNullAssertion: Map is populated for all steps 1-30
+		const type = challengeTypes.get(step)!;
 
-    let result = await exploitStep(page, step, code, type, version);
+		let result = await exploitStep(page, step, code, type, version);
 
-    if (!result.success) {
-      log.error(`[exploit] Step ${step} failed (${result.error}), retrying via full SPA reload...`);
-      await reloadSPAToStep(page, step, version);
-      result = await exploitStep(page, step, code, type, version);
-    }
+		if (!result.success) {
+			log.error(
+				`[exploit] Step ${step} failed (${result.error}), retrying via full SPA reload...`,
+			);
+			await reloadSPAToStep(page, step, version);
+			result = await exploitStep(page, step, code, type, version);
+		}
 
-    results.push(result);
-    const status = result.success ? "✓" : "✗";
-    log.info(
-      `  ${status} Step ${String(step).padStart(2)}/30  ${code}  ${type.padEnd(20)}  ${result.timeMs.toFixed(0)}ms${result.error ? `  ERROR: ${result.error}` : ""}`
-    );
+		results.push(result);
+		const status = result.success ? "✓" : "✗";
+		log.info(
+			`  ${status} Step ${String(step).padStart(2)}/30  ${code}  ${type.padEnd(20)}  ${result.timeMs.toFixed(0)}ms${result.error ? `  ERROR: ${result.error}` : ""}`,
+		);
 
-    // Navigate to next step
-    if (step < TOTAL_STEPS) {
-      const nextStep = step + 1;
-      // Brief wait for SPA auto-navigation
-      const autoNav = await page.waitForURL(new RegExp(`step${nextStep}`), { timeout: 500 }).then(() => true).catch(() => false);
-      if (!autoNav) {
-        // pushState is fast and reliable for this SPA
-        await page.evaluate(`
+		// Navigate to next step
+		if (step < TOTAL_STEPS) {
+			const nextStep = step + 1;
+			// Brief wait for SPA auto-navigation
+			const autoNav = await page
+				.waitForURL(new RegExp(`step${nextStep}`), { timeout: 500 })
+				.then(() => true)
+				.catch(() => false);
+			if (!autoNav) {
+				// pushState is fast and reliable for this SPA
+				await page.evaluate(`
           window.history.pushState({}, "", "/step${nextStep}?version=${version}");
           window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
         `);
-      }
-    } else {
-      // After step 30, navigate to /finish
-      const reachedFinish = await page.waitForURL(/finish/, { timeout: 2000 }).then(() => true).catch(() => false);
-      if (!reachedFinish) {
-        await page.evaluate(`
+			}
+		} else {
+			// After step 30, navigate to /finish
+			const reachedFinish = await page
+				.waitForURL(/finish/, { timeout: 2000 })
+				.then(() => true)
+				.catch(() => false);
+			if (!reachedFinish) {
+				await page.evaluate(`
           window.history.pushState({}, "", "/finish?version=${version}");
           window.dispatchEvent(new PopStateEvent("popstate", { state: {} }));
         `);
-      }
-    }
-  }
+			}
+		}
+	}
 
-  return results;
+	return results;
 }
 
 // ─── Phase 3: REPORT ─────────────────────────────────────────────────
 
 function report(stats: RunStats): void {
-  log.info("\n╔══════════════════════════════════════════════╗");
-  log.info("║  PHASE 3: REPORT                            ║");
-  log.info("╚══════════════════════════════════════════════╝\n");
+	log.info("\n╔══════════════════════════════════════════════╗");
+	log.info("║  PHASE 3: REPORT                            ║");
+	log.info("╚══════════════════════════════════════════════╝\n");
 
-  const succeeded = stats.steps.filter((s) => s.success).length;
-  const failed = stats.steps.filter((s) => !s.success).length;
-  const avgStepMs =
-    stats.steps.reduce((a, b) => a + b.timeMs, 0) / stats.steps.length;
+	const succeeded = stats.steps.filter((s) => s.success).length;
+	const failed = stats.steps.filter((s) => !s.success).length;
+	const avgStepMs =
+		stats.steps.reduce((a, b) => a + b.timeMs, 0) / stats.steps.length;
 
-  log.info(`  Version:        ${stats.version}`);
-  log.info(`  Total time:     ${(stats.totalTimeMs / 1000).toFixed(2)}s`);
-  log.info(`  Recon time:     ${(stats.reconTimeMs / 1000).toFixed(2)}s`);
-  log.info(`  Exploit time:   ${(stats.exploitTimeMs / 1000).toFixed(2)}s`);
-  log.info(`  Steps:          ${succeeded}/${TOTAL_STEPS} passed, ${failed} failed`);
-  log.info(`  Avg step time:  ${avgStepMs.toFixed(0)}ms`);
-  log.info(`  Tokens (in):    ${stats.tokensUsed.input}`);
-  log.info(`  Tokens (out):   ${stats.tokensUsed.output}`);
-  log.info(`  Est. cost:      $${stats.estimatedCost.toFixed(4)}`);
+	log.info(`  Version:        ${stats.version}`);
+	log.info(`  Total time:     ${(stats.totalTimeMs / 1000).toFixed(2)}s`);
+	log.info(`  Recon time:     ${(stats.reconTimeMs / 1000).toFixed(2)}s`);
+	log.info(`  Exploit time:   ${(stats.exploitTimeMs / 1000).toFixed(2)}s`);
+	log.info(
+		`  Steps:          ${succeeded}/${TOTAL_STEPS} passed, ${failed} failed`,
+	);
+	log.info(`  Avg step time:  ${avgStepMs.toFixed(0)}ms`);
+	log.info(`  Tokens (in):    ${stats.tokensUsed.input}`);
+	log.info(`  Tokens (out):   ${stats.tokensUsed.output}`);
+	log.info(`  Est. cost:      $${stats.estimatedCost.toFixed(4)}`);
 
-  if (failed > 0) {
-    log.info("\n  Failed steps:");
-    for (const s of stats.steps.filter((s) => !s.success)) {
-      log.info(`    Step ${s.step}: ${s.error}`);
-    }
-  }
+	if (failed > 0) {
+		log.info("\n  Failed steps:");
+		for (const s of stats.steps.filter((s) => !s.success)) {
+			log.info(`    Step ${s.step}: ${s.error}`);
+		}
+	}
 
-  const resultsPath = resolve(RESULTS_DIR, "run.json");
-  writeFileSync(resultsPath, JSON.stringify(stats, null, 2));
-  log.info(`\n  Results written to results/run.json`);
+	const resultsPath = resolve(RESULTS_DIR, "run.json");
+	writeFileSync(resultsPath, JSON.stringify(stats, null, 2));
+	log.info(`\n  Results written to results/run.json`);
 }
 
 // ─── Main ────────────────────────────────────────────────────────────
 
 async function main() {
-  const totalStart = performance.now();
+	const totalStart = performance.now();
 
-  log.info("┌──────────────────────────────────────────────┐");
-  log.info("│  Figure AI Browser Challenge — CTF Agent     │");
-  log.info("│  Strategy: Reverse-engineer → Precompute →   │");
-  log.info("│            Forge tokens → Submit             │");
-  log.info("│                                              │");
-  log.info("│  LLM: Claude Agent SDK (Max subscription)    │");
-  log.info("│  Browser: Playwright                         │");
-  log.info("└──────────────────────────────────────────────┘");
+	log.info("┌──────────────────────────────────────────────┐");
+	log.info("│  Figure AI Browser Challenge — CTF Agent     │");
+	log.info("│  Strategy: Reverse-engineer → Precompute →   │");
+	log.info("│            Forge tokens → Submit             │");
+	log.info("│                                              │");
+	log.info("│  LLM: Claude Agent SDK (Max subscription)    │");
+	log.info("│  Browser: Playwright                         │");
+	log.info("└──────────────────────────────────────────────┘");
 
-  mkdirSync(RESULTS_DIR, { recursive: true });
+	mkdirSync(RESULTS_DIR, { recursive: true });
 
-  const browser: Browser = await chromium.launch({
-    headless: !HEADED,
-  });
-  const context = await browser.newContext();
-  const page = await context.newPage();
+	const browser: Browser = await chromium.launch({
+		headless: !HEADED,
+	});
+	const context = await browser.newContext();
+	const page = await context.newPage();
 
-  // Auto-close popup windows/tabs from challenges (e.g., multi_tab)
-  context.on("page", async (newPage) => {
-    log.debug(`  [browser] New tab opened: ${newPage.url()}`);
-    await newPage.close().catch(() => {});
-  });
+	// Auto-close popup windows/tabs from challenges (e.g., multi_tab)
+	context.on("page", async (newPage) => {
+		log.debug(`  [browser] New tab opened: ${newPage.url()}`);
+		await newPage.close().catch(() => {});
+	});
 
-  try {
-    // Phase 1: Recon — Claude analyzes the app source
-    const reconStart = performance.now();
-    const { codes, challengeTypes, version, tokens } = await recon(page);
-    const reconTimeMs = performance.now() - reconStart;
+	try {
+		// Phase 1: Recon — Claude analyzes the app source
+		const reconStart = performance.now();
+		const { codes, challengeTypes, version, tokens, costUsd } =
+			await recon(page);
+		const reconTimeMs = performance.now() - reconStart;
 
-    // Phase 2: Exploit — blitz through all 30 steps
-    const exploitStart = performance.now();
-    const steps = await exploit(page, codes, challengeTypes, version);
-    const exploitTimeMs = performance.now() - exploitStart;
+		// Phase 2: Exploit — blitz through all 30 steps
+		const exploitStart = performance.now();
+		const steps = await exploit(page, codes, challengeTypes, version);
+		const exploitTimeMs = performance.now() - exploitStart;
 
-    const totalTimeMs = performance.now() - totalStart;
+		const totalTimeMs = performance.now() - totalStart;
 
-    // Opus 4.5 pricing: $15/M input, $75/M output
-    const estimatedCost =
-      (tokens.input / 1_000_000) * PRICE_PER_M_INPUT +
-      (tokens.output / 1_000_000) * PRICE_PER_M_OUTPUT;
+		const estimatedCost = costUsd;
 
-    report({
-      totalTimeMs,
-      steps,
-      version,
-      reconTimeMs,
-      exploitTimeMs,
-      tokensUsed: tokens,
-      estimatedCost,
-    });
+		report({
+			totalTimeMs,
+			steps,
+			version,
+			reconTimeMs,
+			exploitTimeMs,
+			tokensUsed: tokens,
+			estimatedCost,
+		});
 
-    const onFinish = page.url().includes("/finish");
-    log.info(
-      onFinish
-        ? "\n  🏁 Challenge complete — reached /finish"
-        : "\n  ⚠ Did not reach /finish page"
-    );
-  } finally {
-    await browser.close();
-  }
+		const onFinish = page.url().includes("/finish");
+		log.info(
+			onFinish
+				? "\n  🏁 Challenge complete — reached /finish"
+				: "\n  ⚠ Did not reach /finish page",
+		);
+	} finally {
+		await browser.close();
+	}
 }
 
 main().catch((err) => {
-  console.error("Fatal error:", err);
-  process.exit(1);
+	console.error("Fatal error:", err);
+	process.exit(1);
 });
