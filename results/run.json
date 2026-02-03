@@ -1,223 +1,223 @@
 {
-  "totalTimeMs": 57046.219333,
-  "steps": [
-    {
-      "step": 1,
-      "code": "CU8MT7",
-      "challengeType": "click_reveal",
-      "timeMs": 33.774459000000206,
-      "success": true
-    },
-    {
-      "step": 2,
-      "code": "HAT979",
-      "challengeType": "scroll_reveal",
-      "timeMs": 13.921457999997074,
-      "success": true
-    },
-    {
-      "step": 3,
-      "code": "SE6CZ6",
-      "challengeType": "delayed_reveal",
-      "timeMs": 12.302749999995285,
-      "success": true
-    },
-    {
-      "step": 4,
-      "code": "6PU3TU",
-      "challengeType": "visible",
-      "timeMs": 19.027416999997513,
-      "success": true
-    },
-    {
-      "step": 5,
-      "code": "Q8XHN5",
-      "challengeType": "hidden_dom",
-      "timeMs": 14.231125000005704,
-      "success": true
-    },
-    {
-      "step": 6,
-      "code": "E7N6QZ",
-      "challengeType": "keyboard_sequence",
-      "timeMs": 16.36541700000089,
-      "success": true
-    },
-    {
-      "step": 7,
-      "code": "APE45W",
-      "challengeType": "memory",
-      "timeMs": 13.475040999997873,
-      "success": true
-    },
-    {
-      "step": 8,
-      "code": "2RZUQ7",
-      "challengeType": "hover_reveal",
-      "timeMs": 9.94249999999738,
-      "success": true
-    },
-    {
-      "step": 9,
-      "code": "W62ZB3",
-      "challengeType": "click_reveal",
-      "timeMs": 16.0903330000001,
-      "success": true
-    },
-    {
-      "step": 10,
-      "code": "P3SJVU",
-      "challengeType": "drag_drop",
-      "timeMs": 9.371249999996508,
-      "success": true
-    },
-    {
-      "step": 11,
-      "code": "GMWU4L",
-      "challengeType": "canvas",
-      "timeMs": 17.323209000001953,
-      "success": true
-    },
-    {
-      "step": 12,
-      "code": "8N2AA3",
-      "challengeType": "audio",
-      "timeMs": 17.098957999995037,
-      "success": true
-    },
-    {
-      "step": 13,
-      "code": "GHS22J",
-      "challengeType": "video",
-      "timeMs": 17.228792000001704,
-      "success": true
-    },
-    {
-      "step": 14,
-      "code": "EKFUNW",
-      "challengeType": "split_parts",
-      "timeMs": 11.091749999999593,
-      "success": true
-    },
-    {
-      "step": 15,
-      "code": "2GB3JZ",
-      "challengeType": "encoded_base64",
-      "timeMs": 24.476957999999286,
-      "success": true
-    },
-    {
-      "step": 16,
-      "code": "49MF93",
-      "challengeType": "gesture",
-      "timeMs": 13.047749999997905,
-      "success": true
-    },
-    {
-      "step": 17,
-      "code": "M2Y8YK",
-      "challengeType": "sequence",
-      "timeMs": 12.210041999998793,
-      "success": true
-    },
-    {
-      "step": 18,
-      "code": "6SHL5P",
-      "challengeType": "puzzle_solve",
-      "timeMs": 12.56474999999773,
-      "success": true
-    },
-    {
-      "step": 19,
-      "code": "8K3WE5",
-      "challengeType": "calculated",
-      "timeMs": 12.696541999997862,
-      "success": true
-    },
-    {
-      "step": 20,
-      "code": "UNUTVS",
-      "challengeType": "multi_tab",
-      "timeMs": 12.127874999998312,
-      "success": true
-    },
-    {
-      "step": 21,
-      "code": "N39VGG",
-      "challengeType": "websocket",
-      "timeMs": 11.656209000000672,
-      "success": true
-    },
-    {
-      "step": 22,
-      "code": "HFWF5W",
-      "challengeType": "service_worker",
-      "timeMs": 8.054291999993438,
-      "success": true
-    },
-    {
-      "step": 23,
-      "code": "DDJGS2",
-      "challengeType": "mutation",
-      "timeMs": 12.099041000001307,
-      "success": true
-    },
-    {
-      "step": 24,
-      "code": "BMDDJ6",
-      "challengeType": "recursive_iframe",
-      "timeMs": 11.339584000001196,
-      "success": true
-    },
-    {
-      "step": 25,
-      "code": "BZAZA3",
-      "challengeType": "conditional_reveal",
-      "timeMs": 9.337082999998529,
-      "success": true
-    },
-    {
-      "step": 26,
-      "code": "VR76ZQ",
-      "challengeType": "multi_tab",
-      "timeMs": 7.295374999994237,
-      "success": true
-    },
-    {
-      "step": 27,
-      "code": "3DEY6Z",
-      "challengeType": "sequence",
-      "timeMs": 10.560499999999593,
-      "success": true
-    },
-    {
-      "step": 28,
-      "code": "KBM99Y",
-      "challengeType": "calculated",
-      "timeMs": 8.097125000000233,
-      "success": true
-    },
-    {
-      "step": 29,
-      "code": "N5WVUE",
-      "challengeType": "shadow_dom",
-      "timeMs": 12.736958999994386,
-      "success": true
-    },
-    {
-      "step": 30,
-      "code": "MJL53D",
-      "challengeType": "websocket",
-      "timeMs": 6.9273749999993015,
-      "success": true
-    }
-  ],
-  "version": 2,
-  "reconTimeMs": 39243.750708,
-  "exploitTimeMs": 17007.3145,
-  "tokensUsed": {
-    "input": 314141,
-    "output": 2228
-  },
-  "estimatedCost": 0.2776075
+	"totalTimeMs": 55958.971874999996,
+	"steps": [
+		{
+			"step": 1,
+			"code": "7C36CA",
+			"challengeType": "hidden_dom",
+			"timeMs": 19.816584000000148,
+			"success": true
+		},
+		{
+			"step": 2,
+			"code": "U5KEDA",
+			"challengeType": "click_reveal",
+			"timeMs": 13.951999999997497,
+			"success": true
+		},
+		{
+			"step": 3,
+			"code": "KW2NEA",
+			"challengeType": "scroll_reveal",
+			"timeMs": 12.225583999999799,
+			"success": true
+		},
+		{
+			"step": 4,
+			"code": "CPHVFA",
+			"challengeType": "delayed_reveal",
+			"timeMs": 11.037875000001804,
+			"success": true
+		},
+		{
+			"step": 5,
+			"code": "7GZ5FA",
+			"challengeType": "visible",
+			"timeMs": 11.121791999998095,
+			"success": true
+		},
+		{
+			"step": 6,
+			"code": "49GDGA",
+			"challengeType": "drag_drop",
+			"timeMs": 9.336957999999868,
+			"success": true
+		},
+		{
+			"step": 7,
+			"code": "32XMHA",
+			"challengeType": "keyboard_sequence",
+			"timeMs": 11.373082999998587,
+			"success": true
+		},
+		{
+			"step": 8,
+			"code": "4UFVJA",
+			"challengeType": "memory",
+			"timeMs": 6.497208000000683,
+			"success": true
+		},
+		{
+			"step": 9,
+			"code": "7NW5KA",
+			"challengeType": "hover_reveal",
+			"timeMs": 9.18358299999818,
+			"success": true
+		},
+		{
+			"step": 10,
+			"code": "CGDDKA",
+			"challengeType": "click_reveal",
+			"timeMs": 10.811458000003768,
+			"success": true
+		},
+		{
+			"step": 11,
+			"code": "KAVMLB",
+			"challengeType": "timing",
+			"timeMs": 8.331417000001238,
+			"success": true
+		},
+		{
+			"step": 12,
+			"code": "U5CVMB",
+			"challengeType": "canvas",
+			"timeMs": 24.183750000003783,
+			"success": true
+		},
+		{
+			"step": 13,
+			"code": "7YU5NB",
+			"challengeType": "audio",
+			"timeMs": 9.02508300000045,
+			"success": true
+		},
+		{
+			"step": 14,
+			"code": "LTBDPB",
+			"challengeType": "video",
+			"timeMs": 13.201416999996582,
+			"success": true
+		},
+		{
+			"step": 15,
+			"code": "3NTMPB",
+			"challengeType": "split_parts",
+			"timeMs": 7.895875000001979,
+			"success": true
+		},
+		{
+			"step": 16,
+			"code": "LHAVQB",
+			"challengeType": "multi_tab",
+			"timeMs": 11.38116699999955,
+			"success": true
+		},
+		{
+			"step": 17,
+			"code": "7CS5RB",
+			"challengeType": "gesture",
+			"timeMs": 14.445832999997947,
+			"success": true
+		},
+		{
+			"step": 18,
+			"code": "U89DSB",
+			"challengeType": "sequence",
+			"timeMs": 14.719665999997233,
+			"success": true
+		},
+		{
+			"step": 19,
+			"code": "K4RMTB",
+			"challengeType": "puzzle_solve",
+			"timeMs": 34.06237500000134,
+			"success": true
+		},
+		{
+			"step": 20,
+			"code": "CY9VTB",
+			"challengeType": "calculated",
+			"timeMs": 23.595832999999402,
+			"success": true
+		},
+		{
+			"step": 21,
+			"code": "7UQ5UB",
+			"challengeType": "shadow_dom",
+			"timeMs": 9.622458000005281,
+			"success": true
+		},
+		{
+			"step": 22,
+			"code": "4R8DVB",
+			"challengeType": "websocket",
+			"timeMs": 7.548499999997148,
+			"success": true
+		},
+		{
+			"step": 23,
+			"code": "3NQMWC",
+			"challengeType": "service_worker",
+			"timeMs": 13.678958000004059,
+			"success": true
+		},
+		{
+			"step": 24,
+			"code": "4K7UXC",
+			"challengeType": "mutation",
+			"timeMs": 11.196374999999534,
+			"success": true
+		},
+		{
+			"step": 25,
+			"code": "7GP4XC",
+			"challengeType": "recursive_iframe",
+			"timeMs": 10.696834000002127,
+			"success": true
+		},
+		{
+			"step": 26,
+			"code": "CD7CYC",
+			"challengeType": "conditional_reveal",
+			"timeMs": 11.15545800000109,
+			"success": true
+		},
+		{
+			"step": 27,
+			"code": "KANLZC",
+			"challengeType": "multi_tab",
+			"timeMs": 6.737874999998894,
+			"success": true
+		},
+		{
+			"step": 28,
+			"code": "U86U2C",
+			"challengeType": "sequence",
+			"timeMs": 11.95691600000282,
+			"success": true
+		},
+		{
+			"step": 29,
+			"code": "76N43C",
+			"challengeType": "calculated",
+			"timeMs": 7.574874999998428,
+			"success": true
+		},
+		{
+			"step": 30,
+			"code": "L46C3C",
+			"challengeType": "shadow_dom",
+			"timeMs": 7.4392079999961425,
+			"success": true
+		}
+	],
+	"version": 1,
+	"reconTimeMs": 38276.789458,
+	"exploitTimeMs": 16981.974166000007,
+	"tokensUsed": {
+		"input": 155686,
+		"output": 1502
+	},
+	"estimatedCost": 0.489588
 }

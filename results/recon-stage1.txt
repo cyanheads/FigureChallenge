@@ -1,79 +1,53 @@
-I'll analyze these chunks systematically to find the three key algorithms you're looking for.
+I'll analyze these minified JavaScript chunks to identify the key algorithms you're looking for.
 
-Now I have a clear picture. Let me search directly in the provided chunks for the exact strings:
-
-Based on my analysis of the 27 chunks, I found all three key algorithms. Here's my analysis:
-
-## Summary of Findings
-
-### 1. **Code Generation** (CHUNK 20-21, offset ~241500)
-Found the `generateRandomCode()` function using charset `"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"`, `crypto.getRandomValues()` with `Uint8Array(6)`, mapping via modulo operation.
-
-### 2. **Challenge Type Mapping** (CHUNK 21, offset ~241500)
-Found the `Sv()` function that maps step numbers to challenge types using conditional logic with arrays like:
-- Steps 1-5: `["visible","hidden_dom","click_reveal","scroll_reveal","delayed_reveal"]`
-- Steps 6-10: `["drag_drop","keyboard_sequence","memory","hover_reveal","click_reveal"]`
-- Steps 11-15: `["timing","canvas","audio","video","split_parts","encoded_base64","rotating","obfuscated"]`
-- Steps 16-20: `["multi_tab","gesture","sequence","puzzle_solve","calculated"]`
-- Steps 21+: `["shadow_dom","websocket","service_worker","mutation","recursive_iframe"...]`
-
-### 3. **Validation Logic** (CHUNK 20-21, offset ~241500)
-Found sessionStorage usage with key `"wo_session"`, XOR encryption with key `"WO_2024_CHALLENGE"`, and validation via `Cv(c,ne)` comparing submitted codes.
+After scanning through the code, I've found the relevant sections:
 
 ```json
 {
   "markers": [
+    "const Cl=\"WO_2024_CHALLENGE\"",
+    "function yv(o){let l=\"\";for(let s=0;s<o.length;s++)l+=String.fromCharCode(o.charCodeAt(s)^Cl.charCodeAt(s%Cl.length));return btoa(l)}",
     "generateRandomCode(){const l=\"ABCDEFGHJKLMNPQRSTUVWXYZ23456789\"",
-    "crypto.getRandomValues(s),Array.from(s,c=>l[c%l.length]).join(\"\")",
-    "WO_2024_CHALLENGE",
+    "function Sv(o,l=1){",
+    "const f=[\"visible\",\"hidden_dom\",\"click_reveal\",\"scroll_reveal\",\"delayed_reveal\"]",
     "sessionStorage.getItem(\"wo_session\")",
     "sessionStorage.setItem(\"wo_session\",yv(JSON.stringify(l)))",
-    "[\"visible\",\"hidden_dom\",\"click_reveal\",\"scroll_reveal\",\"delayed_reveal\"]",
-    "[\"drag_drop\",\"keyboard_sequence\",\"memory\",\"hover_reveal\",\"click_reveal\"]",
-    "[\"timing\",\"canvas\",\"audio\",\"video\",\"split_parts\",\"encoded_base64\",\"rotating\",\"obfuscated\"]",
-    "[\"shadow_dom\",\"websocket\",\"service_worker\",\"mutation\",\"recursive_iframe\"",
-    "completedChallenges.has(l-1)&&this.codes.get(l)",
-    "Cv(c,ne)?(S(!0),setTimeout"
+    "function Cv(o,l){return or.validateCode(o,l)}",
+    "function bd(o,l){return or.markChallengeComplete(o,l)}",
+    "validateProof(l,s){const c=this.challengeStartTimes.get(l)",
+    "this.codes.set(s,this.generateRandomCode())",
+    "Array.from(s,c=>l[c%l.length]).join(\"\")",
+    "const multiplier:v,offset:h,hint:`Calculate: step * ${v} + ${h}",
+    "7919+l%100",
+    "12345+l%1e3"
   ],
-  "description": "Code generation uses generateRandomCode() with charset 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', crypto.getRandomValues(Uint8Array(6)), and modulo mapping. Challenge type mapping in Sv() uses step ranges (1-5, 6-10, 11-15, 16-20, 21+) with arrays of type strings. Validation stores encrypted session in 'wo_session' using XOR with 'WO_2024_CHALLENGE' key, tracks completedChallenges Set, and validates via Cv() comparing trimmed/uppercased input against stored codes."
+  "description": "Found 3 key algorithm regions:\n\n1. **Code Generation (CHUNK 22-23)**: Located in class `Ui` (SessionManager). Uses charset 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' (32 chars). Method `generateRandomCode()` creates 6-character codes using `crypto.getRandomValues()`. Codes are generated for steps 1-30 and stored in a Map.\n\n2. **Challenge Type Mapping (CHUNK 23)**: Function `Sv(o,l=1)` maps step numbers (1-30) to challenge types. Steps 1-5 use ['visible','hidden_dom','click_reveal','scroll_reveal','delayed_reveal'], steps 6-10 use ['drag_drop','keyboard_sequence','memory','hover_reveal','click_reveal'], etc. Uses modulo arithmetic with step number and version.\n\n3. **Validation Logic (CHUNK 22)**: \n   - SessionStorage key: 'wo_session' \n   - XOR encryption with key 'WO_2024_CHALLENGE' (function `yv`)\n   - Stores: sessionId, codes array (30 items), completed challenges\n   - `validateCode(o,l)` compares uppercase trimmed input against stored codes\n   - `validateProof()` checks minimum completion times by challenge type\n   - `markChallengeComplete()` validates proof data (timestamp, type, data)\n   - Prime numbers used in 'calculated' challenge: 7919 (multiplier) and 12345 (offset) with step-based modulo\n\nThe 'calculated' challenge metadata shows math operations: `step * (7919 + step%100) + (12345 + step%1000)`"
 }
 ```
 
-Now I have a clear picture. Let me search directly in the provided chunks for the exact strings:
+I'll analyze these minified JavaScript chunks to identify the key algorithms you're looking for.
 
-Based on my analysis of the 27 chunks, I found all three key algorithms. Here's my analysis:
-
-## Summary of Findings
-
-### 1. **Code Generation** (CHUNK 20-21, offset ~241500)
-Found the `generateRandomCode()` function using charset `"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"`, `crypto.getRandomValues()` with `Uint8Array(6)`, mapping via modulo operation.
-
-### 2. **Challenge Type Mapping** (CHUNK 21, offset ~241500)
-Found the `Sv()` function that maps step numbers to challenge types using conditional logic with arrays like:
-- Steps 1-5: `["visible","hidden_dom","click_reveal","scroll_reveal","delayed_reveal"]`
-- Steps 6-10: `["drag_drop","keyboard_sequence","memory","hover_reveal","click_reveal"]`
-- Steps 11-15: `["timing","canvas","audio","video","split_parts","encoded_base64","rotating","obfuscated"]`
-- Steps 16-20: `["multi_tab","gesture","sequence","puzzle_solve","calculated"]`
-- Steps 21+: `["shadow_dom","websocket","service_worker","mutation","recursive_iframe"...]`
-
-### 3. **Validation Logic** (CHUNK 20-21, offset ~241500)
-Found sessionStorage usage with key `"wo_session"`, XOR encryption with key `"WO_2024_CHALLENGE"`, and validation via `Cv(c,ne)` comparing submitted codes.
+After scanning through the code, I've found the relevant sections:
 
 ```json
 {
   "markers": [
+    "const Cl=\"WO_2024_CHALLENGE\"",
+    "function yv(o){let l=\"\";for(let s=0;s<o.length;s++)l+=String.fromCharCode(o.charCodeAt(s)^Cl.charCodeAt(s%Cl.length));return btoa(l)}",
     "generateRandomCode(){const l=\"ABCDEFGHJKLMNPQRSTUVWXYZ23456789\"",
-    "crypto.getRandomValues(s),Array.from(s,c=>l[c%l.length]).join(\"\")",
-    "WO_2024_CHALLENGE",
+    "function Sv(o,l=1){",
+    "const f=[\"visible\",\"hidden_dom\",\"click_reveal\",\"scroll_reveal\",\"delayed_reveal\"]",
     "sessionStorage.getItem(\"wo_session\")",
     "sessionStorage.setItem(\"wo_session\",yv(JSON.stringify(l)))",
-    "[\"visible\",\"hidden_dom\",\"click_reveal\",\"scroll_reveal\",\"delayed_reveal\"]",
-    "[\"drag_drop\",\"keyboard_sequence\",\"memory\",\"hover_reveal\",\"click_reveal\"]",
-    "[\"timing\",\"canvas\",\"audio\",\"video\",\"split_parts\",\"encoded_base64\",\"rotating\",\"obfuscated\"]",
-    "[\"shadow_dom\",\"websocket\",\"service_worker\",\"mutation\",\"recursive_iframe\"",
-    "completedChallenges.has(l-1)&&this.codes.get(l)",
-    "Cv(c,ne)?(S(!0),setTimeout"
+    "function Cv(o,l){return or.validateCode(o,l)}",
+    "function bd(o,l){return or.markChallengeComplete(o,l)}",
+    "validateProof(l,s){const c=this.challengeStartTimes.get(l)",
+    "this.codes.set(s,this.generateRandomCode())",
+    "Array.from(s,c=>l[c%l.length]).join(\"\")",
+    "const multiplier:v,offset:h,hint:`Calculate: step * ${v} + ${h}",
+    "7919+l%100",
+    "12345+l%1e3"
   ],
-  "description": "Code generation uses generateRandomCode() with charset 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', crypto.getRandomValues(Uint8Array(6)), and modulo mapping. Challenge type mapping in Sv() uses step ranges (1-5, 6-10, 11-15, 16-20, 21+) with arrays of type strings. Validation stores encrypted session in 'wo_session' using XOR with 'WO_2024_CHALLENGE' key, tracks completedChallenges Set, and validates via Cv() comparing trimmed/uppercased input against stored codes."
+  "description": "Found 3 key algorithm regions:\n\n1. **Code Generation (CHUNK 22-23)**: Located in class `Ui` (SessionManager). Uses charset 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' (32 chars). Method `generateRandomCode()` creates 6-character codes using `crypto.getRandomValues()`. Codes are generated for steps 1-30 and stored in a Map.\n\n2. **Challenge Type Mapping (CHUNK 23)**: Function `Sv(o,l=1)` maps step numbers (1-30) to challenge types. Steps 1-5 use ['visible','hidden_dom','click_reveal','scroll_reveal','delayed_reveal'], steps 6-10 use ['drag_drop','keyboard_sequence','memory','hover_reveal','click_reveal'], etc. Uses modulo arithmetic with step number and version.\n\n3. **Validation Logic (CHUNK 22)**: \n   - SessionStorage key: 'wo_session' \n   - XOR encryption with key 'WO_2024_CHALLENGE' (function `yv`)\n   - Stores: sessionId, codes array (30 items), completed challenges\n   - `validateCode(o,l)` compares uppercase trimmed input against stored codes\n   - `validateProof()` checks minimum completion times by challenge type\n   - `markChallengeComplete()` validates proof data (timestamp, type, data)\n   - Prime numbers used in 'calculated' challenge: 7919 (multiplier) and 12345 (offset) with step-based modulo\n\nThe 'calculated' challenge metadata shows math operations: `step * (7919 + step%100) + (12345 + step%1000)`"
 }
 ```
