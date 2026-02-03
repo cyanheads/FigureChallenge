@@ -1,7 +1,7 @@
-import { query, type SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { query, type SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { type Browser, chromium, type Page } from "playwright";
 
 // ─── Config ──────────────────────────────────────────────────────────
@@ -409,6 +409,15 @@ async function recon(page: Page): Promise<{
 	return { codes, challengeTypes, version, tokens, costUsd };
 }
 
+// SDK modelUsage type (per-model token breakdown)
+interface ModelUsage {
+	inputTokens: number;
+	outputTokens: number;
+	cacheReadInputTokens: number;
+	cacheCreationInputTokens: number;
+	costUSD: number;
+}
+
 async function queryClaudeSDK(
 	prompt: string,
 	opts?: { maxTurns?: number },
@@ -417,9 +426,8 @@ async function queryClaudeSDK(
 	tokens: { input: number; output: number };
 	costUsd: number;
 }> {
-	let analysisText = "";
-	let tokens = { input: 0, output: 0 };
 	let costUsd = 0;
+	const tokens = { input: 0, output: 0 };
 
 	const q = query({
 		prompt,
@@ -454,34 +462,37 @@ async function queryClaudeSDK(
 
 		if (message.type === "result") {
 			const result = message as SDKResultMessage;
+			const r = result as Record<string, unknown>;
+
 			// Try to get result text from the SDK result
-			if (
-				"result" in result &&
-				typeof (result as Record<string, unknown>).result === "string"
-			) {
-				const resultText = (result as Record<string, unknown>).result as string;
+			if ("result" in r && typeof r.result === "string") {
+				const resultText = r.result;
 				if (resultText.length > 0) {
 					textBlocks.push(resultText);
 				}
 			}
-			if ("usage" in result) {
-				const usage = (result as Record<string, unknown>).usage as
-					| Record<string, number>
-					| undefined;
-				tokens = {
-					input: usage?.input_tokens ?? 0,
-					output: usage?.output_tokens ?? 0,
-				};
+
+			// Use modelUsage for accurate per-model token counts (camelCase fields)
+			// Note: inputTokens only counts non-cached tokens, so we must add cache tokens
+			if (r.modelUsage) {
+				const modelUsage = r.modelUsage as Record<string, ModelUsage>;
+				for (const usage of Object.values(modelUsage)) {
+					tokens.input +=
+						(usage.inputTokens ?? 0) +
+						(usage.cacheReadInputTokens ?? 0) +
+						(usage.cacheCreationInputTokens ?? 0);
+					tokens.output += usage.outputTokens ?? 0;
+				}
 			}
-			if ("total_cost_usd" in result) {
-				costUsd =
-					((result as Record<string, unknown>).total_cost_usd as number) ?? 0;
+
+			if ("total_cost_usd" in r) {
+				costUsd = (r.total_cost_usd as number) ?? 0;
 				log.info(`[recon] SDK reported cost: $${costUsd.toFixed(4)}`);
 			}
 		}
 	}
 
-	analysisText = textBlocks.join("\n\n");
+	const analysisText = textBlocks.join("\n\n");
 	return { analysisText, tokens, costUsd };
 }
 

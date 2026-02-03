@@ -96,8 +96,6 @@ npm run start:debug
 | Exploit time | ~19s |
 | Avg step time | ~16ms |
 | Steps passed | 30/30 |
-| Tokens (input) | ~400 |
-| Tokens (output) | ~2.3K |
 | Estimated cost | ~$0.33 |
 
 ## Project Structure

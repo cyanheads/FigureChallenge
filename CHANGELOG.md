@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 — 2026-02-02
+
+### Fixed
+
+- Token accounting now correctly includes cache tokens (`cacheReadInputTokens` + `cacheCreationInputTokens`) via SDK's `modelUsage` field
+
+### Changed
+
+- Removed per-run token stats from README (input/output counts vary per run and were misleading)
+
 ## 0.1.1 — 2026-02-02
 
 ### Changed
