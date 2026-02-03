@@ -3,3 +3,5 @@ node_modules/
 dist/
 *.tsbuildinfo
 .env
+results/extracted-bundle.js
+results/recon-response.txt
