@@ -2,10 +2,10 @@
 
 ## Overview
 
-Build a browser automation agent that solves 30 challenges in under 5 minutes.
+CTF-style browser agent that reverse-engineers the Figure AI challenge app's JS bundle via a two-stage LLM pipeline, then exploits all 30 steps through token forging and direct code injection. Completes in ~45s.
 
-**Challenge URL:** https://serene-frangipane-7fd25b.netlify.app  
-**Submission:** agents@brettadcock.com  
+**Challenge URL:** https://serene-frangipane-7fd25b.netlify.app
+**Submission:** agents@brettadcock.com
 **Source:** [Brett Adcock on X](https://x.com/adcock_brett) (Figure AI founder/CEO)
 
 ## Requirements
@@ -17,31 +17,42 @@ Build a browser automation agent that solves 30 challenges in under 5 minutes.
    - Run statistics (time, token usage, token cost)
 3. Agent must use browser automation (not raw HTTP)
 
-## Challenge Characteristics
+## Architecture
 
-Based on initial observation of Step 1:
+| Phase | What happens | Time |
+|-------|-------------|------|
+| Recon Stage 1 (Triage) | Claude scans chunked JS bundle, identifies key code regions via markers | ~10s |
+| Recon Stage 2 (Extraction) | Claude analyzes focused snippets, returns executable JS function bodies | ~13s |
+| Exploit | Forge sessionStorage tokens + inject precomputed codes for all 30 steps | ~20s |
+| Report | Write per-step timing, token usage, cost to results/run.json | <1s |
 
-| Element | Description |
-|---------|-------------|
-| Modal dialogs | Scrollable modals with radio button selections |
-| Fake close buttons | "You have won a prize!" popups with deceptive X buttons |
-| Correct answer identification | Options like "The right choice", "Option B - Correct Choice" |
-| Distractor popups | "Limited time offer!" overlays requiring dismissal |
-| Long scroll areas | Content blocks with navigation buttons hidden at bottom |
-| Multi-section forms | Sequential sections requiring scroll + interaction |
+Key techniques: `new Function()` dynamic compilation, React input injection via native value setter, SPA navigation via `pushState`/`popstate`, `window.open` neutralization.
 
-## Architecture Considerations
+## Running
 
-- **Speed:** ~10 seconds per challenge average to hit 5-minute target
-- **Reliability:** Must handle popups, modals, scroll-into-view, hidden elements
-- **Observability:** Track per-challenge timing, total tokens, cost
+```bash
+npm install && npx playwright install chromium
+npm start                # headless
+npm run start:headed     # watch the browser
+npm run start:debug      # verbose + headed
+```
 
 ## Project Structure
 
 ```
-/
-├── claude.md          # This file
-├── src/               # Agent implementation
-├── results/           # Run outputs and metrics
-└── README.md          # Reproduction instructions
+├── CLAUDE.md             # This file
+├── CHANGELOG.md          # Version history
+├── README.md             # Detailed docs and reproduction instructions
+├── package.json          # Dependencies and scripts
+├── tsconfig.json         # TypeScript config
+├── docs/
+│   └── tweet.md          # Original challenge tweet
+├── src/
+│   └── agent.ts          # Main agent (~800 lines)
+└── results/              # Run outputs (gitignored)
+    ├── run.json
+    ├── extracted-bundle.js
+    ├── focused-snippets.txt
+    ├── recon-stage1.txt
+    └── recon-stage2.txt
 ```
