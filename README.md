@@ -91,14 +91,14 @@ npm run start:debug
 
 | Metric | Value |
 |--------|-------|
-| Total time | ~45s |
-| Recon time | ~23s |
-| Exploit time | ~20s |
-| Avg step time | ~12ms |
+| Total time | ~72s |
+| Recon time | ~50s |
+| Exploit time | ~19s |
+| Avg step time | ~16ms |
 | Steps passed | 30/30 |
-| Tokens (input) | ~30K |
-| Tokens (output) | ~1K |
-| Estimated cost | ~$0.08 |
+| Tokens (input) | ~400 |
+| Tokens (output) | ~2.3K |
+| Estimated cost | ~$0.33 |
 
 ## Project Structure
 
@@ -149,4 +149,4 @@ A 300KB minified bundle is too large for a single LLM call to process effectivel
 1. **Triage** sends the full bundle (chunked) and asks Claude to identify *where* the interesting code lives — returning search strings as markers
 2. **Extraction** sends only the ~12KB of focused code around those markers, asking Claude to produce executable function bodies
 
-This keeps each call focused and token-efficient (~$0.08 total).
+This keeps each call focused and token-efficient (~$0.33 total).
