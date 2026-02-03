@@ -1,0 +1,21 @@
+{
+  "name": "figure-challenge-agent",
+  "version": "1.0.0",
+  "description": "CTF-style browser agent that reverse-engineers web challenges",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/agent.ts",
+    "start:headed": "HEADED=1 tsx src/agent.ts",
+    "start:debug": "DEBUG=1 HEADED=1 tsx src/agent.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.2.29",
+    "@anthropic-ai/sdk": "^0.72.1",
+    "playwright": "^1.58.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.2.0"
+  }
+}
